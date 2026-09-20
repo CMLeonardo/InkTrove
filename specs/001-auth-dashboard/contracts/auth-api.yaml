@@ -1,0 +1,188 @@
+openapi: 3.0.3
+info:
+  title: InkTrove Auth API
+  version: "1.1.0"
+  description: >
+    Contrato da API de autenticação do MVP (Spec 001). Cobre login, logout e
+    verificação de sessão. Schemas de saída nunca expõem password_hash, o token de
+    sessão em texto puro, token_hash ou qualquer outro dado interno de sessão
+    (Princípio I e VIII da constitution). Rotas mutáveis (POST/PUT/PATCH/DELETE)
+    validam Origin/Referer contra a origem configurada do frontend (proteção CSRF —
+    ver plan.md § Security Architecture); a ausência/divergência desses headers
+    resulta em 403 antes de qualquer outra validação.
+servers:
+  - url: /api
+paths:
+  /auth/login:
+    post:
+      summary: Autentica o usuário com e-mail e senha
+      description: >
+        Endpoint mutável protegido por validação de Origin/Referer (CSRF). Aplica rate
+        limiting transacional por conta (5 tentativas falhas consecutivas → bloqueio de
+        10 minutos). Nunca revela, na resposta, se o e-mail existe, se a conta está
+        bloqueada ou se a senha estava incorreta.
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: >
+            Credenciais válidas. Uma nova sessão é criada (token aleatório gerado no
+            servidor; apenas SHA-256(token) é persistido). Cookie de sessão
+            HttpOnly+Secure+SameSite=Lax enviado via header Set-Cookie, com o nome e
+            atributos definidos em plan.md § Cookie de sessão (`__Host-inktrove_session`
+            em produção).
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+                example: >-
+                  __Host-inktrove_session=<opaque-token>; HttpOnly; Secure;
+                  SameSite=Lax; Path=/; Max-Age=7200
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '401':
+          description: >
+            Credenciais inválidas (e-mail ou senha incorretos), fora do período de
+            bloqueio. Mensagem genérica, sem indicar se o e-mail existe (FR-007).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: >
+            Falha na validação CSRF: header Origin (ou, na ausência dele, Referer)
+            ausente ou não corresponde à origem configurada do frontend. A tentativa de
+            login não é processada (rate limiting não é incrementado).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Corpo da requisição inválido (e-mail malformado, campos ausentes).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: >
+            Conta temporariamente bloqueada por excesso de tentativas falhas
+            consecutivas (FR-011). Recusa mesmo com credenciais corretas; mensagem
+            genérica, sem revelar o tempo restante de bloqueio.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /auth/logout:
+    post:
+      summary: Revoga a sessão ativa do usuário autenticado
+      description: >
+        Endpoint mutável protegido por validação de Origin/Referer (CSRF) e por sessão
+        válida. Marca a sessão como revogada (revoked_at = now()) imediatamente — a
+        sessão passa a ser inválida mesmo que expires_at ainda não tenha sido atingido
+        — e instrui o browser a remover o cookie de sessão.
+      operationId: logout
+      security:
+        - sessionCookie: []
+      responses:
+        '204':
+          description: Sessão revogada com sucesso; cookie de sessão removido (Max-Age=0).
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+                example: __Host-inktrove_session=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0
+        '401':
+          description: >
+            Nenhuma sessão válida presente (cookie ausente, token não encontrado,
+            sessão expirada, já revogada, ou usuário inativo/removido).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: >
+            Falha na validação CSRF: header Origin (ou Referer) ausente ou não
+            corresponde à origem configurada do frontend.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /auth/me:
+    get:
+      summary: Retorna os dados do usuário autenticado da sessão atual
+      description: >
+        Método seguro (GET) — não sujeito a validação CSRF. Usado pelo frontend (Server
+        Component do dashboard, e não o middleware) como fonte de verdade para
+        confirmar que a sessão ainda é válida antes de renderizar rotas privadas. Uma
+        requisição autenticada válida renova a sessão (sliding expiration:
+        last_activity_at e expires_at são avançados).
+      operationId: getCurrentUser
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: >
+            Sessão válida (existe, não revogada, não expirada, usuário ativo). Sessão
+            renovada (sliding expiration) como efeito colateral desta chamada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '401':
+          description: >
+            Sessão ausente, expirada (>= 2h de inatividade), revogada (logout prévio),
+            ou usuário inativo/removido. A resposta não distingue esses casos entre si.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-inktrove_session
+      description: >
+        Nome do cookie em produção. Em desenvolvimento local (HTTP, Secure=false), o
+        nome configurado é `inktrove_session` (sem prefixo __Host-, exigido pelo
+        navegador apenas quando Secure=true) — ver plan.md § Cookie de sessão e
+        variáveis SESSION_COOKIE_NAME / SESSION_COOKIE_SECURE / SESSION_COOKIE_SAMESITE.
+  schemas:
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 1
+    UserResponse:
+      type: object
+      description: >
+        Nunca inclui password_hash, o token de sessão em texto puro, token_hash, nem
+        qualquer outro campo interno de segurança ou de sessão.
+      required: [id, email]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+    ErrorResponse:
+      type: object
+      description: Formato estruturado único de erro (Princípio VIII), sem stack traces.
+      required: [detail]
+      properties:
+        detail:
+          type: string
+          description: Mensagem genérica e segura para exibição ao usuário.

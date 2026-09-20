@@ -1,0 +1,35 @@
+/* Tokens do Design System do InkTrove - ver docs/design-system.md secao 23.
+   Os componentes devem consumir estas variaveis em vez de valores arbitrarios. */
+:root {
+  --color-background: #0d0d0d;
+  --color-surface: #151515;
+  --color-card: #1c1c1c;
+  --color-border: #2a2a2a;
+
+  --color-text-primary: #f2f2f2;
+  --color-text-secondary: #a3a3a3;
+
+  --color-primary: #520d1d;
+  --color-primary-hover: #751e33;
+
+  --color-success: #4caf7d;
+  --color-error: #d9534f;
+  --color-warning: #d6a84f;
+
+  --radius-input: 8px;
+  --radius-button: 8px;
+  --radius-card: 12px;
+  --radius-modal: 16px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  --font-interface: 'Inter', sans-serif;
+  --font-display: 'DM Serif Display', serif;
+}
