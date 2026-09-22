@@ -1,0 +1,13 @@
+1. Rebuilde da imagem: docker build -t inktrove -f docker/Dockerfile
+2. Remova o container antigo: docker rm -f inktrove-app
+3. Subir container: docker run -d --name inktrove-app --env-file .env -p 3000:3000 -p 8000:8000 -v inktrove-pgdata:/var/lib/postgresql/data inktrove
+(o volume 'inktrove-pgdata' já existente será reaproveitado, então os dados do Postgres (incluindo seu usuário tatuador) persistem automaticamente entre reinícios, DESDE que você não rode 'docker volume rm inktrove-pgdata)
+
+4. Confirme que os 3 serviços subiram:
+docker logs --tail 30 inktrove-app — procure as linhas 'success: postgres entered RUNNING state', 'success: backend entered RUNNING state' e 'success: frontend entered RUNNING state'. Se algum falhar, rode docker exec -it inktrove-app cat /var/log/supervisor/<nome>.error.log para ver o motivo
+
+5. Rode a migration SÓ SE mudou o schema
+docker exec -it -w /app/backend inktrove-app /app/backend/.venv/bin/alembic upgrade head — necessário apenas se você alterou modelos/criou uma nova migration desde o último build. Se o volume do Postgres já tem o schema aplicado e nada mudou, pode pular este passo.
+
+6. Acesse o site
+Abra http://localhost:3000/login no navegador e entre com o e-mail e senha do usuário tatuador que você já criou. Como os dados estão no volume nomeado, não precisa recriar o usuário toda vez.
