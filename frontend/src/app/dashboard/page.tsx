@@ -5,7 +5,14 @@ import { LogoutButton } from '@/components/dashboard/LogoutButton';
 import { RoadmapCard } from '@/components/dashboard/RoadmapCard';
 import { getCurrentUser } from '@/lib/api-client';
 
-const ROADMAP_PHASES = ['Clientes', 'Tatuagens', 'Galeria', 'Financeiro', 'Estoque', 'Aftercare'];
+const ROADMAP_PHASES: Array<{ title: string; href?: string }> = [
+  { title: 'Clientes', href: '/clientes' },
+  { title: 'Tatuagens' },
+  { title: 'Galeria' },
+  { title: 'Financeiro' },
+  { title: 'Estoque' },
+  { title: 'Aftercare' },
+];
 
 export default async function DashboardPage(): Promise<JSX.Element> {
   // Fonte de verdade da autenticacao: o middleware (checagem de cookie) so
@@ -55,7 +62,7 @@ export default async function DashboardPage(): Promise<JSX.Element> {
         }}
       >
         {ROADMAP_PHASES.map((phase) => (
-          <RoadmapCard key={phase} title={phase} />
+          <RoadmapCard key={phase.title} title={phase.title} href={phase.href} />
         ))}
       </section>
     </main>

@@ -11,7 +11,7 @@ import { NextRequest, NextResponse } from 'next/server';
  * Um cookie presente porem invalido (expirado/revogado/usuario inativo) NAO
  * e barrado aqui - o backend retorna 401 e a pagina redireciona.
  */
-const PROTECTED_PATHS = ['/dashboard'];
+const PROTECTED_PATHS = ['/dashboard', '/clientes'];
 const SESSION_COOKIE_NAME = process.env.SESSION_COOKIE_NAME ?? 'inktrove_session';
 
 export function middleware(request: NextRequest): NextResponse {
@@ -27,5 +27,5 @@ export function middleware(request: NextRequest): NextResponse {
 }
 
 export const config = {
-  matcher: ['/dashboard/:path*'],
+  matcher: ['/dashboard/:path*', '/clientes/:path*'],
 };

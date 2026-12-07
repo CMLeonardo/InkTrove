@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from src.api.auth import router as auth_router
+from src.api.clients import router as clients_router
 from src.config import get_settings
 from src.schemas.errors import ErrorResponse
 
@@ -25,10 +26,15 @@ app.add_middleware(
 
 @app.exception_handler(HTTPException)
 async def http_exception_handler(request: Request, exc: HTTPException) -> JSONResponse:
-    return JSONResponse(
-        status_code=exc.status_code,
-        content=ErrorResponse(detail=str(exc.detail)).model_dump(),
-    )
+    # exc.detail pode ser um dict ja estruturado (ex.: DuplicateWarningResponse,
+    # com possible_duplicates) - nesse caso e enviado como esta; caso contrario
+    # (o caso comum: uma mensagem simples), e envelopado no ErrorResponse unico
+    # (Principio VIII).
+    if isinstance(exc.detail, dict):
+        content = exc.detail
+    else:
+        content = ErrorResponse(detail=str(exc.detail)).model_dump()
+    return JSONResponse(status_code=exc.status_code, content=content)
 
 
 @app.exception_handler(Exception)
@@ -42,3 +48,4 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
 
 
 app.include_router(auth_router, prefix="/api")
+app.include_router(clients_router, prefix="/api")
